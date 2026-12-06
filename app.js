@@ -82,8 +82,6 @@ const btnBlack = document.getElementById('color-black');
 const btnUndo = document.getElementById('btn-undo');
 const btnFlip = document.getElementById('btn-flip');
 const btnNew = document.getElementById('btn-new');
-const btnAudioTest = document.getElementById('btn-audio-test');
-const btnRepeat = document.getElementById('btn-repeat');
 const btnExportPgn = document.getElementById('btn-export-pgn');
 const btnExportCsv = document.getElementById('btn-export-csv');
 const panicHeader = document.getElementById('panic-header');
@@ -266,11 +264,21 @@ function speakRussian(text) {
   }
 }
 
-function unlockAudio() {
+function primeSpeechSynthesis() {
+  if (audioUnlocked || !('speechSynthesis' in window)) return;
   audioUnlocked = true;
-  if ('speechSynthesis' in window) {
+  try {
     window.speechSynthesis.getVoices();
+    const u = new SpeechSynthesisUtterance('');
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+  } catch {
+    // Игнорируем ограничения окружения
   }
+}
+
+function unlockAudio() {
+  primeSpeechSynthesis();
   speakRussian('Аудио готово');
 }
 
@@ -549,19 +557,6 @@ btnNew.addEventListener('click', () => {
   maybeAnalyzePosition();
 });
 
-btnAudioTest.addEventListener('click', () => {
-  unlockAudio();
-});
-
-btnRepeat.addEventListener('click', () => {
-  if (!audioUnlocked) {
-    audioUnlocked = true;
-  }
-  if (lastSpokenText) {
-    speakRussian(lastSpokenText);
-  }
-});
-
 btnExportPgn.addEventListener('click', () => {
   game.setHeader('Event', `ChessStats Session ${sessionId}`);
   game.setHeader('Date', new Date().toISOString().slice(0, 10));
@@ -581,15 +576,21 @@ btnExportCsv.addEventListener('click', () => {
   downloadFile(`${sessionId}.csv`, `\uFEFF${rows.join('\n')}`, 'text/csv;charset=utf-8');
 });
 
-// Аварийный режим (тройной тап по заголовку)
-let tapTimestamps = [];
-panicHeader.addEventListener('click', () => {
-  const now = Date.now();
-  tapTimestamps = tapTimestamps.filter((t) => now - t < 700);
-  tapTimestamps.push(now);
+// Управление по тапам на заголовок: 1 — аудио-тест, 2 — повтор, 3 — аварийный режим
+let headerTapCount = 0;
+let headerTapTimer = null;
 
-  if (tapTimestamps.length >= 3) {
-    tapTimestamps = [];
+panicHeader.addEventListener('click', () => {
+  primeSpeechSynthesis();
+  headerTapCount += 1;
+
+  if (headerTapTimer) {
+    clearTimeout(headerTapTimer);
+    headerTapTimer = null;
+  }
+
+  if (headerTapCount >= 3) {
+    headerTapCount = 0;
     panicMode = !panicMode;
     if (panicMode) {
       stopEngineSearch();
@@ -600,7 +601,21 @@ panicHeader.addEventListener('click', () => {
       updateEngineDot();
       maybeAnalyzePosition();
     }
+    return;
   }
+
+  const currentCount = headerTapCount;
+  headerTapTimer = setTimeout(() => {
+    headerTapCount = 0;
+    headerTapTimer = null;
+    if (currentCount === 1) {
+      unlockAudio();
+    } else if (currentCount === 2) {
+      if (lastSpokenText) {
+        speakRussian(lastSpokenText);
+      }
+    }
+  }, 320);
 });
 
 // Регистрация Service Worker для офлайн-работы

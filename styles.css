@@ -216,11 +216,11 @@ body {
   justify-content: space-between;
 }
 
-.audio-controls,
 .export-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  width: 100%;
 }
 
 .btn {
