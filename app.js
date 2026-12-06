@@ -208,6 +208,8 @@ function formatUciMoveToRussian(uci, fen) {
   const promotion = uci.length > 4 ? uci[4] : undefined;
 
   const temp = new Chess(fen);
+  const legalMoves = temp.moves({ verbose: true });
+
   let moveObj;
   try {
     moveObj = temp.move({ from, to, promotion });
@@ -221,14 +223,36 @@ function formatUciMoveToRussian(uci, fen) {
     text = 'Короткая рокировка';
   } else if (moveObj.flags.includes('q')) {
     text = 'Длинная рокировка';
-  } else if (moveObj.captured) {
-    if (moveObj.piece === 'p') {
-      text = `Взятие на ${formatSquareRu(to)}`;
+  } else if (moveObj.piece === 'p') {
+    if (moveObj.captured) {
+      text = `Пешка ${FILE_RU[from[0]]} бьёт ${formatSquareRu(to)}`;
     } else {
-      text = `${PIECE_RU[moveObj.piece]}, взятие на ${formatSquareRu(to)}`;
+      text = `Пешка ${formatSquareRu(to)}`;
     }
   } else {
-    text = `${PIECE_RU[moveObj.piece]} ${formatSquareRu(to)}`;
+    const ambiguities = legalMoves.filter(
+      (m) => m.piece === moveObj.piece && m.to === moveObj.to && m.from !== moveObj.from
+    );
+
+    let disambig = '';
+    if (ambiguities.length > 0) {
+      const sameFile = ambiguities.some((m) => m.from[0] === from[0]);
+      const sameRank = ambiguities.some((m) => m.from[1] === from[1]);
+      if (!sameFile) {
+        disambig = ` ${FILE_RU[from[0]]}`;
+      } else if (!sameRank) {
+        disambig = ` ${RANK_RU[from[1]]}`;
+      } else {
+        disambig = ` ${formatSquareRu(from)}`;
+      }
+    }
+
+    const pieceLabel = `${PIECE_RU[moveObj.piece]}${disambig}`;
+    if (moveObj.captured) {
+      text = `${pieceLabel} бьёт ${formatSquareRu(to)}`;
+    } else {
+      text = `${pieceLabel} ${formatSquareRu(to)}`;
+    }
   }
 
   if (moveObj.promotion && PROMO_RU[moveObj.promotion]) {
@@ -327,6 +351,9 @@ function renderBoard() {
   const history = game.history({ verbose: true });
   const lastMove = history.length ? history[history.length - 1] : null;
   const checkSquare = findCheckedKingSquare();
+  const legalTargets = selectedSquare
+    ? new Set(game.moves({ square: selectedSquare, verbose: true }).map((m) => m.to))
+    : null;
 
   const rankOrder = flipped ? [...RANKS].reverse() : RANKS;
   const fileOrder = flipped ? [...FILES].reverse() : FILES;
@@ -354,6 +381,11 @@ function renderBoard() {
         btn.classList.add('in-check');
       }
 
+      const piece = game.get(sq);
+      if (legalTargets && legalTargets.has(sq)) {
+        btn.classList.add(piece ? 'legal-capture' : 'legal-move');
+      }
+
       if (fIdx === 0) {
         const rLabel = document.createElement('span');
         rLabel.className = 'coord-rank';
@@ -367,7 +399,6 @@ function renderBoard() {
         btn.appendChild(fLabel);
       }
 
-      const piece = game.get(sq);
       if (piece) {
         btn.insertAdjacentHTML('beforeend', getPieceSvg(piece.color, piece.type));
       }
@@ -576,11 +607,45 @@ btnExportCsv.addEventListener('click', () => {
   downloadFile(`${sessionId}.csv`, `\uFEFF${rows.join('\n')}`, 'text/csv;charset=utf-8');
 });
 
-// Управление по тапам на заголовок: 1 — аудио-тест, 2 — повтор, 3 — аварийный режим
+// Управление по заголовку: зажатие — аудио-тест, 2 тапа — повтор, 3 тапа — аварийный режим
 let headerTapCount = 0;
 let headerTapTimer = null;
+let longPressTimer = null;
+let longPressTriggered = false;
+
+function cancelLongPress() {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer);
+    longPressTimer = null;
+  }
+}
+
+panicHeader.addEventListener('pointerdown', () => {
+  primeSpeechSynthesis();
+  longPressTriggered = false;
+  cancelLongPress();
+  longPressTimer = setTimeout(() => {
+    longPressTimer = null;
+    longPressTriggered = true;
+    headerTapCount = 0;
+    if (headerTapTimer) {
+      clearTimeout(headerTapTimer);
+      headerTapTimer = null;
+    }
+    unlockAudio();
+  }, 550);
+});
+
+panicHeader.addEventListener('pointerup', cancelLongPress);
+panicHeader.addEventListener('pointercancel', cancelLongPress);
+panicHeader.addEventListener('pointerleave', cancelLongPress);
 
 panicHeader.addEventListener('click', () => {
+  if (longPressTriggered) {
+    longPressTriggered = false;
+    return;
+  }
+
   primeSpeechSynthesis();
   headerTapCount += 1;
 
@@ -608,12 +673,8 @@ panicHeader.addEventListener('click', () => {
   headerTapTimer = setTimeout(() => {
     headerTapCount = 0;
     headerTapTimer = null;
-    if (currentCount === 1) {
-      unlockAudio();
-    } else if (currentCount === 2) {
-      if (lastSpokenText) {
-        speakRussian(lastSpokenText);
-      }
+    if (currentCount === 2 && lastSpokenText) {
+      speakRussian(lastSpokenText);
     }
   }, 320);
 });
