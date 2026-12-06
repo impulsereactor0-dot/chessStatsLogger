@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f4f5f7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>ChessStats Logger v1.2 — Протокол регистрации партий</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-main">
+        <h1 id="panic-header" class="app-title">ChessStats Logger v1.2 — Протокол регистрации партий</h1>
+        <div class="session-meta">
+          <span id="session-id" class="mono-badge">ID: —</span>
+          <span id="game-timer" class="mono-badge">00:00</span>
+          <span id="game-status" class="status-text">Ожидание хода белых</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="board-section" aria-label="Шахматная доска">
+        <div class="board-frame">
+          <div id="chess-board" class="chess-board" role="grid" aria-label="Доска 8 на 8"></div>
+        </div>
+
+        <div class="controls-bar">
+          <div class="color-selector" role="group" aria-label="Выбор цвета">
+            <span class="control-label">Мой цвет:</span>
+            <button type="button" id="color-white" class="seg-btn active" data-color="w">Белые</button>
+            <button type="button" id="color-black" class="seg-btn" data-color="b">Черные</button>
+          </div>
+
+          <div class="action-buttons">
+            <button type="button" id="btn-undo" class="btn">Отменить ход</button>
+            <button type="button" id="btn-flip" class="btn">Перевернуть доску</button>
+            <button type="button" id="btn-new" class="btn">Новая партия</button>
+          </div>
+
+          <div class="audio-export-row">
+            <div class="audio-controls">
+              <button type="button" id="btn-audio-test" class="btn btn-secondary">Аудио-тест</button>
+              <button type="button" id="btn-repeat" class="btn btn-secondary">Повтор</button>
+            </div>
+            <div class="export-controls">
+              <button type="button" id="btn-export-pgn" class="btn btn-outline">Экспорт PGN</button>
+              <button type="button" id="btn-export-csv" class="btn btn-outline">Экспорт CSV</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="log-section" aria-label="Таблица записанных ходов">
+        <div class="log-header">
+          <h2>Протокол ходов</h2>
+          <span id="move-count" class="mono-muted">0 полуходов</span>
+        </div>
+        <div class="table-wrap" id="moves-scroll">
+          <table class="moves-table">
+            <thead>
+              <tr>
+                <th>№</th>
+                <th>Белые</th>
+                <th>Черные</th>
+              </tr>
+            </thead>
+            <tbody id="moves-tbody"></tbody>
+          </table>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Модальное окно превращения пешки -->
+  <div id="promotion-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Выбор фигуры превращения">
+    <div class="modal-card">
+      <p class="modal-title">Превращение пешки</p>
+      <div id="promotion-choices" class="promotion-choices"></div>
+    </div>
+  </div>
+
+  <!-- Незаметный индикатор активности движка -->
+  <div id="engine-dot" class="engine-dot" aria-hidden="true"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
